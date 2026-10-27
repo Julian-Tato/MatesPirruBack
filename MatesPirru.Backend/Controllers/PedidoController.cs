@@ -7,7 +7,6 @@ namespace MatesPirru.Backend.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    [Authorize] // Todo este controlador requiere la pulsera VIP
     public class PedidosController : ControllerBase
     {
         private readonly IPedidoService _pedidoService;
@@ -19,16 +18,20 @@ namespace MatesPirru.Backend.Controllers
 
         // POST: api/pedidos
         [HttpPost]
+        [AllowAnonymous]
         public async Task<IActionResult> CrearPedido([FromBody] CrearPedidoDTO pedidoData)
         {
             try
             {
-                // Leemos quién es el cliente mirando su token
+                // Intentamos leer el ID del cliente si mandó su token, pero si es invitado queda en null
+                int? usuarioId = null;
                 var idClaim = User.FindFirst("id")?.Value;
-                if (string.IsNullOrEmpty(idClaim) || !int.TryParse(idClaim, out int usuarioId))
-                    return Unauthorized(new { mensaje = "Token inválido." });
+                if (!string.IsNullOrEmpty(idClaim) && int.TryParse(idClaim, out int parsedId))
+                {
+                    usuarioId = parsedId;
+                }
 
-                // Mandamos a procesar la compra
+                // Mandamos a procesar la compra (con ID de usuario o con null para invitados)
                 var nuevoPedido = await _pedidoService.CrearPedidoAsync(usuarioId, pedidoData);
 
                 return Ok(new { mensaje = "¡Compra realizada con éxito!", pedidoId = nuevoPedido.Id, total = nuevoPedido.Total });
@@ -53,7 +56,7 @@ namespace MatesPirru.Backend.Controllers
         }
 
         [HttpGet("admin")]
-       // [Authorize(Roles = "Admin")] // Candado exclusivo: solo los administradores pasan
+        // [Authorize(Roles = "Admin")] // Candado exclusivo: solo los administradores pasan
         public async Task<IActionResult> ObtenerPedidosAdmin()
         {
             try

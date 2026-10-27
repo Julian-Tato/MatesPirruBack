@@ -13,17 +13,33 @@ namespace MatesPirru.Backend.Service
             _context = context;
         }
 
-        public async Task<Pedido> CrearPedidoAsync(int idUsuario, CrearPedidoDTO pedidoData)
+        public async Task<Pedido> CrearPedidoAsync(int? idUsuario, CrearPedidoDTO pedidoData)
         {
             // 1. Iniciamos el esqueleto del pedido
             var nuevoPedido = new Pedido
             {
                 IdUsuario = idUsuario,
-                DireccionEnvio = pedidoData.DireccionEnvio,
                 Fecha = DateTime.UtcNow,
-                Estado = EstadoPedido.PendientePago,
+                Estado = EstadoPedido.Pagado, // Damos por hecho el pago OK por ahora
                 Total = 0,
-                CostoEnvio = 0 // A futuro podés calcularlo según el código postal
+                CostoEnvio = 0,
+
+                // Contacto
+                NombreCliente = pedidoData.NombreCliente,
+                EmailCliente = pedidoData.EmailCliente,
+                TelefonoCliente = pedidoData.TelefonoCliente,
+
+                // Envío
+                MetodoEntrega = pedidoData.MetodoEntrega,
+                DireccionEnvio = pedidoData.DireccionEnvio,
+                Barrio = pedidoData.Barrio,
+                Provincia = pedidoData.Provincia,
+                CodigoPostal = pedidoData.CodigoPostal,
+
+                // Pago
+                MedioPago = pedidoData.MedioPago,
+                CbuOrigen = pedidoData.CbuOrigen,
+                MontoEfectivo = pedidoData.MontoEfectivo
             };
 
             // 2. Analizamos cada renglón del carrito

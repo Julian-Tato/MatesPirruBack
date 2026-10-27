@@ -75,7 +75,6 @@ namespace MatesPirru.Backend.Controllers
         }
 
         // 3. POST: api/usuarios (Crea uno nuevo)
-        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<IActionResult> CrearUsuario([FromBody] Usuario nuevoUsuario)
         {
