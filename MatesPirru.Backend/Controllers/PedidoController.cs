@@ -2,6 +2,9 @@
 using MatesPirru.Backend.Service;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MercadoPago.Config;
+using MercadoPago.Client.Preference;
+using MercadoPago.Resource.Preference;
 
 namespace MatesPirru.Backend.Controllers
 {
@@ -14,6 +17,7 @@ namespace MatesPirru.Backend.Controllers
         public PedidosController(IPedidoService pedidoService)
         {
             _pedidoService = pedidoService;
+            MercadoPagoConfig.AccessToken = "TU_ACCESS_TOKEN_DE_MERCADO_PAGO";
         }
 
         // POST: api/pedidos
@@ -33,8 +37,43 @@ namespace MatesPirru.Backend.Controllers
 
                 // Mandamos a procesar la compra (con ID de usuario o con null para invitados)
                 var nuevoPedido = await _pedidoService.CrearPedidoAsync(usuarioId, pedidoData);
+                string initPoint = "";
 
-                return Ok(new { mensaje = "¡Compra realizada con éxito!", pedidoId = nuevoPedido.Id, total = nuevoPedido.Total });
+                if (pedidoData.MedioPago == "mercadopago")
+                {
+                    var request = new PreferenceRequest
+                    {
+                        Items = new List<PreferenceItemRequest>
+                        {
+                            new PreferenceItemRequest
+                            {
+                                Title = $"Pedido Mates Pirru #{nuevoPedido.Id}",
+                                Quantity = 1,
+                                CurrencyId = "ARS",
+                                UnitPrice = nuevoPedido.Total, // Cobramos el total de la orden
+                            }
+                        },
+                        BackUrls = new PreferenceBackUrlsRequest
+                        {
+                            // Acá configurás a dónde vuelve el cliente después de pagar
+                            Success = "http://localhost:5173/",
+                            Failure = "http://localhost:5173/carrito",
+                            Pending = "http://localhost:5173/"
+                        },
+                        AutoReturn = "approved"
+                    };
+
+                    var client = new PreferenceClient();
+                    Preference preference = await client.CreateAsync(request);
+                    initPoint = preference.InitPoint; // Este es el link al que lo vamos a redirigir
+                }
+
+                return Ok(new
+                {
+                    mensaje = "¡Compra registrada!",
+                    pedidoId = nuevoPedido.Id,
+                    urlMercadoPago = initPoint
+                });
             }
             catch (Exception ex)
             {
