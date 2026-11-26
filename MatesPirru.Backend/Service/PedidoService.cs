@@ -20,7 +20,7 @@ namespace MatesPirru.Backend.Service
             {
                 IdUsuario = idUsuario,
                 Fecha = DateTime.UtcNow,
-                Estado = EstadoPedido.Pagado, // Damos por hecho el pago OK por ahora
+                Estado = EstadoPedido.PendientePago, // Damos por hecho el pago OK por ahora
                 Total = 0,
                 CostoEnvio = 0,
 

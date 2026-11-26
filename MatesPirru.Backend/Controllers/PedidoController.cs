@@ -17,7 +17,7 @@ namespace MatesPirru.Backend.Controllers
         public PedidosController(IPedidoService pedidoService)
         {
             _pedidoService = pedidoService;
-            MercadoPagoConfig.AccessToken = "TU_ACCESS_TOKEN_DE_MERCADO_PAGO";
+            
         }
 
         // POST: api/pedidos
@@ -38,7 +38,7 @@ namespace MatesPirru.Backend.Controllers
                 // Mandamos a procesar la compra (con ID de usuario o con null para invitados)
                 var nuevoPedido = await _pedidoService.CrearPedidoAsync(usuarioId, pedidoData);
                 string initPoint = "";
-
+                /*
                 if (pedidoData.MedioPago == "mercadopago")
                 {
                     var request = new PreferenceRequest
@@ -67,7 +67,7 @@ namespace MatesPirru.Backend.Controllers
                     Preference preference = await client.CreateAsync(request);
                     initPoint = preference.InitPoint; // Este es el link al que lo vamos a redirigir
                 }
-
+                */
                 return Ok(new
                 {
                     mensaje = "¡Compra registrada!",
@@ -95,7 +95,7 @@ namespace MatesPirru.Backend.Controllers
         }
 
         [HttpGet("admin")]
-        // [Authorize(Roles = "Admin")] // Candado exclusivo: solo los administradores pasan
+        [Authorize(Roles = "Admin")] // Candado exclusivo: solo los administradores pasan
         public async Task<IActionResult> ObtenerPedidosAdmin()
         {
             try
