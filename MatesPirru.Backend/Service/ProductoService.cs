@@ -33,37 +33,21 @@ namespace MatesPirru.Backend.Services
             return await query.ToListAsync();
         }
 
-        public async Task<Producto> CrearProductoAsync(Producto nuevoProducto, IFormFile? imagen)
+        public async Task<Producto> CrearProductoAsync(Producto nuevoProducto, List<IFormFile>? imagenes)
         {
             if (nuevoProducto.Precio <= 0)
             {
                 throw new ArgumentException("El precio del mate debe ser mayor a cero.");
             }
 
-            // Si se envió una imagen, la subimos a Firebase Storage
-            if (imagen != null && imagen.Length > 0)
+            nuevoProducto.Imagenes ??= new List<ImagenProducto>();
+
+            if (imagenes != null && imagenes.Any())
             {
-                var nombreArchivo = Guid.NewGuid().ToString() + Path.GetExtension(imagen.FileName);
-
-                using (var stream = imagen.OpenReadStream())
+                foreach (var imagen in imagenes.Where(i => i.Length > 0))
                 {
-                    // Conectamos usando tu bucket oficial de Firebase
-                    var firebaseStorage = new FirebaseStorage("matespirru-b3300.firebasestorage.app");
-
-                    // Subimos la imagen a una carpeta "productos" y obtenemos su URL pública
-                    var urlDescarga = await firebaseStorage
-                        .Child("productos")
-                        .Child(nombreArchivo)
-                        .PutAsync(stream);
-
-                    // Guardamos únicamente la URL liviana en la base de datos
-                    var nuevaImagen = new ImagenProducto
-                    {
-                        Url = urlDescarga
-                    };
-
-                    if (nuevoProducto.Imagenes == null) nuevoProducto.Imagenes = new List<ImagenProducto>();
-                    nuevoProducto.Imagenes.Add(nuevaImagen);
+                    var urlDescarga = await SubirImagenFirebaseAsync(imagen);
+                    nuevoProducto.Imagenes.Add(new ImagenProducto { Url = urlDescarga });
                 }
             }
 
@@ -83,7 +67,11 @@ namespace MatesPirru.Backend.Services
         }
 
         // 2. ACTUALIZAR
-        public async Task<Producto> ActualizarProductoAsync(int id, Producto productoModificado)
+        public async Task<Producto> ActualizarProductoAsync(
+     int id,
+     Producto productoModificado,
+     List<string>? imagenesExistentes,
+     List<IFormFile>? nuevasImagenes)
         {
             var productoExistente = await _context.Productos
                 .Include(p => p.Imagenes)
@@ -107,17 +95,34 @@ namespace MatesPirru.Backend.Services
             if (productoModificado.Precio > 0)
                 productoExistente.Precio = productoModificado.Precio;
 
-            if (productoModificado.Stock != 0)
-                productoExistente.Stock = productoModificado.Stock;
-
+            productoExistente.Stock = productoModificado.Stock;
             productoExistente.IdCategoria = productoModificado.IdCategoria;
             productoExistente.Activo = productoModificado.Activo;
 
-            if (productoModificado.Imagenes != null && productoModificado.Imagenes.Any())
+            // Armamos la lista final limpia de URLs
+            var listaFinalImagenes = new List<ImagenProducto>();
+
+            // 1. Conservamos solo las URLs reales existentes (descartamos cualquier Base64 viejo)
+            if (imagenesExistentes != null)
             {
-                _context.RemoveRange(productoExistente.Imagenes);
-                productoExistente.Imagenes = productoModificado.Imagenes;
+                foreach (var url in imagenesExistentes.Where(u => !string.IsNullOrWhiteSpace(u) && !u.StartsWith("data:")))
+                {
+                    listaFinalImagenes.Add(new ImagenProducto { Url = url });
+                }
             }
+
+            // 2. Subimos las fotos nuevas a Firebase Storage
+            if (nuevasImagenes != null && nuevasImagenes.Any())
+            {
+                foreach (var imagen in nuevasImagenes.Where(i => i.Length > 0))
+                {
+                    var urlDescarga = await SubirImagenFirebaseAsync(imagen);
+                    listaFinalImagenes.Add(new ImagenProducto { Url = urlDescarga });
+                }
+            }
+
+            _context.RemoveRange(productoExistente.Imagenes);
+            productoExistente.Imagenes = listaFinalImagenes;
 
             await _context.SaveChangesAsync();
             return await ObtenerPorIdAsync(id);
@@ -174,6 +179,21 @@ namespace MatesPirru.Backend.Services
                 TotalPaginas = totalPaginas,
                 TotalItems = totalItems
             };
+        }
+
+        private async Task<string> SubirImagenFirebaseAsync(IFormFile imagen)
+        {
+            var nombreArchivo = Guid.NewGuid().ToString() + Path.GetExtension(imagen.FileName);
+
+            using (var stream = imagen.OpenReadStream())
+            {
+                var firebaseStorage = new FirebaseStorage("matespirru-b3300.firebasestorage.app");
+
+                return await firebaseStorage
+                    .Child("productos")
+                    .Child(nombreArchivo)
+                    .PutAsync(stream);
+            }
         }
     }
 }

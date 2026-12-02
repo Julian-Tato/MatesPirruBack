@@ -1,4 +1,5 @@
-﻿using MatesPirru.Backend.DTOs;
+﻿using Firebase.Storage;
+using MatesPirru.Backend.DTOs;
 using MatesPirru.Backend.Models;
 using MatesPirru.Backend.Service;
 using MatesPirru.Backend.Services;
@@ -54,11 +55,12 @@ namespace MatesPirru.Backend.Controllers
         // POST: api/productos (Para crear un mate nuevo con su archivo de imagen usando DTO)
         [HttpPost]
         [Consumes("multipart/form-data")]
-        public async Task<IActionResult> CrearProducto([FromForm] CrearProductoDto dto, IFormFile? imagen)
+        public async Task<IActionResult> CrearProducto(
+    [FromForm] CrearProductoDto dto,
+    [FromForm] List<IFormFile>? imagenes)
         {
             try
             {
-                // Mapeamos los datos limpios del DTO al modelo Producto que espera tu servicio
                 var nuevoProducto = new Producto
                 {
                     Nombre = dto.Nombre,
@@ -71,26 +73,46 @@ namespace MatesPirru.Backend.Controllers
                     Activo = dto.Activo
                 };
 
-                // Le pasamos el producto mapeado y el archivo físico al servicio
-                var productoCreado = await _productoService.CrearProductoAsync(nuevoProducto, imagen);
-
-                // Devuelve un código 200 y muestra el producto que se guardó
+                var productoCreado = await _productoService.CrearProductoAsync(nuevoProducto, imagenes);
                 return Ok(productoCreado);
             }
             catch (ArgumentException ex)
             {
-                // Si el servicio tira el error del precio en cero, devolvemos un código 400 (Bad Request)
                 return BadRequest(ex.Message);
             }
         }
 
         // [Authorize(Roles = "Admin")]
         [HttpPut("{id}")]
-        public async Task<IActionResult> ActualizarProducto(int id, [FromBody] Producto productoModificado)
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> ActualizarProducto(
+     int id,
+     [FromForm] CrearProductoDto dto,
+     [FromForm] List<string>? imagenesExistentes,
+     [FromForm] List<IFormFile>? nuevasImagenes)
         {
             try
             {
-                var productoActualizado = await _productoService.ActualizarProductoAsync(id, productoModificado);
+                var productoModificado = new Producto
+                {
+                    Id = id,
+                    Nombre = dto.Nombre,
+                    Descripcion = dto.Descripcion,
+                    Precio = dto.Precio,
+                    Stock = dto.Stock,
+                    IdCategoria = dto.IdCategoria,
+                    Modelo = dto.Modelo,
+                    Material = dto.Material,
+                    Activo = dto.Activo
+                };
+
+                var productoActualizado = await _productoService.ActualizarProductoAsync(
+                    id,
+                    productoModificado,
+                    imagenesExistentes,
+                    nuevasImagenes
+                );
+
                 return Ok(productoActualizado);
             }
             catch (Exception ex)
@@ -121,6 +143,21 @@ namespace MatesPirru.Backend.Controllers
 
             var resultado = await _productoService.ObtenerPaginadosAsync(parametros);
             return Ok(resultado);
+        }
+
+        private async Task<string> SubirImagenFirebaseAsync(IFormFile imagen)
+        {
+            var nombreArchivo = Guid.NewGuid().ToString() + Path.GetExtension(imagen.FileName);
+
+            using (var stream = imagen.OpenReadStream())
+            {
+                var firebaseStorage = new FirebaseStorage("matespirru-b3300.firebasestorage.app");
+
+                return await firebaseStorage
+                    .Child("productos")
+                    .Child(nombreArchivo)
+                    .PutAsync(stream);
+            }
         }
     }
 }
