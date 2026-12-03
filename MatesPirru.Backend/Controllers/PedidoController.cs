@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Mvc;
 using MercadoPago.Config;
 using MercadoPago.Client.Preference;
 using MercadoPago.Resource.Preference;
+using Microsoft.AspNetCore.RateLimiting;
+
 
 namespace MatesPirru.Backend.Controllers
 {
@@ -23,6 +25,7 @@ namespace MatesPirru.Backend.Controllers
         // POST: api/pedidos
         [HttpPost]
         [AllowAnonymous]
+        [EnableRateLimiting("PoliticaPedidos")]
         public async Task<IActionResult> CrearPedido([FromBody] CrearPedidoDTO pedidoData)
         {
             try
@@ -107,6 +110,22 @@ namespace MatesPirru.Backend.Controllers
             {
                 return StatusCode(500, new { mensaje = "Error al obtener los pedidos.", detalle = ex.Message });
             }
+        }
+
+        // PUT: api/pedidos/5/estado
+        [HttpPut("{id}/estado")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> ActualizarEstadoPedido(int id, [FromBody] int nuevoEstado)
+        {
+            if (!Enum.IsDefined(typeof(EstadoPedido), nuevoEstado))
+                return BadRequest(new { mensaje = "El estado enviado no es válido." });
+
+            var actualizado = await _pedidoService.ActualizarEstadoPedidoAsync(id, (EstadoPedido)nuevoEstado);
+
+            if (!actualizado)
+                return NotFound(new { mensaje = "No se encontró el pedido." });
+
+            return Ok(new { mensaje = "Estado del pedido actualizado correctamente." });
         }
     }
 }

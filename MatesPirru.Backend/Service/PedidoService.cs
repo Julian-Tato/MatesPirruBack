@@ -101,6 +101,32 @@ namespace MatesPirru.Backend.Service
                 .OrderByDescending(p => p.Fecha) // Los más recientes primero
                 .ToListAsync();
         }
-            
+
+        public async Task<bool> ActualizarEstadoPedidoAsync(int id, EstadoPedido nuevoEstado)
+        {
+            var pedido = await _context.Pedidos
+                .Include(p => p.Detalles)
+                .FirstOrDefaultAsync(p => p.Id == id);
+
+            if (pedido == null) return false;
+
+            // Bonus: si el admin cancela un pedido activo, devolvemos el stock automáticamente
+            if (nuevoEstado == EstadoPedido.Cancelado && pedido.Estado != EstadoPedido.Cancelado)
+            {
+                foreach (var detalle in pedido.Detalles)
+                {
+                    var producto = await _context.Productos.FindAsync(detalle.IdProducto);
+                    if (producto != null)
+                    {
+                        producto.Stock += detalle.Cantidad;
+                    }
+                }
+            }
+
+            pedido.Estado = nuevoEstado;
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
     }
 }

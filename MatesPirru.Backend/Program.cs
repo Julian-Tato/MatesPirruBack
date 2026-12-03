@@ -7,8 +7,42 @@ using Scalar.AspNetCore;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
+
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddRateLimiter(options =>
+{
+    // Respuesta personalizada cuando alguien supera el límite
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { mensaje = "Demasiados intentos de compra. Por favor, esperá un minuto antes de volver a intentar." },
+            cancellationToken
+        );
+    };
+
+    // Límite de 5 peticiones por minuto separado por IP
+    options.AddPolicy("PoliticaPedidos", httpContext =>
+    {
+        var ipCliente = httpContext.Connection.RemoteIpAddress?.ToString() ?? "ip-desconocida";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: ipCliente,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0 // Rechaza de inmediato sin dejar peticiones en cola
+            }
+        );
+    });
+});
+    
 
 // Agregamos los recepcionistas (Controllers) y manejamos ciclos de referencias
 builder.Services.AddControllers().AddJsonOptions(options =>
@@ -77,6 +111,7 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseCors("PermitirReact");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

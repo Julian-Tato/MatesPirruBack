@@ -55,6 +55,7 @@ namespace MatesPirru.Backend.Controllers
         }
 
         // 1. GET: api/usuarios (Trae todos los activos)
+        [Authorize(Roles = "Admin")]
         [HttpGet]
         public async Task<IActionResult> GetUsuarios()
         {
@@ -63,6 +64,7 @@ namespace MatesPirru.Backend.Controllers
         }
 
         // 2. GET POR ID: api/usuarios/5
+        [Authorize]
         [HttpGet("{id}")]
         public async Task<IActionResult> GetUsuario(int id)
         {
@@ -90,7 +92,7 @@ namespace MatesPirru.Backend.Controllers
             }
         }
 
-     //   [Authorize(Roles = "Admin")] 
+         [Authorize(Roles = "Admin")] 
         // 4. PUT: api/usuarios/5 (Actualiza)
         [HttpPut("{id}")]
         public async Task<IActionResult> ActualizarUsuario(int id, [FromBody] Usuario usuarioModificado)

@@ -32,6 +32,7 @@ namespace MatesPirru.Backend.Controllers
         }
 
         // [Authorize(Roles = "Admin")] // Protegemos el inventario total
+        [Authorize(Roles = "Admin")]
         [HttpGet("admin")]
         public async Task<IActionResult> GetProductosAdmin()
         {
@@ -51,77 +52,77 @@ namespace MatesPirru.Backend.Controllers
             return Ok(producto); // Devuelve código 200 con los datos del mate
         }
 
-        // [Authorize(Roles = "Admin")]
         // POST: api/productos (Para crear un mate nuevo con su archivo de imagen usando DTO)
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         [Consumes("multipart/form-data")]
         public async Task<IActionResult> CrearProducto(
-    [FromForm] CrearProductoDto dto,
-    [FromForm] List<IFormFile>? imagenes)
-        {
-            try
+        [FromForm] CrearProductoDto dto,
+        [FromForm] List<IFormFile>? imagenes)
             {
-                var nuevoProducto = new Producto
+                try
                 {
-                    Nombre = dto.Nombre,
-                    Descripcion = dto.Descripcion,
-                    Precio = dto.Precio,
-                    Stock = dto.Stock,
-                    IdCategoria = dto.IdCategoria,
-                    Modelo = dto.Modelo,
-                    Material = dto.Material,
-                    Activo = dto.Activo
-                };
+                    var nuevoProducto = new Producto
+                    {
+                        Nombre = dto.Nombre,
+                        Descripcion = dto.Descripcion,
+                        Precio = dto.Precio,
+                        Stock = dto.Stock,
+                        IdCategoria = dto.IdCategoria,
+                        Modelo = dto.Modelo,
+                        Material = dto.Material,
+                        Activo = dto.Activo
+                    };
 
-                var productoCreado = await _productoService.CrearProductoAsync(nuevoProducto, imagenes);
-                return Ok(productoCreado);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-        }
-
-        // [Authorize(Roles = "Admin")]
-        [HttpPut("{id}")]
-        [Consumes("multipart/form-data")]
-        public async Task<IActionResult> ActualizarProducto(
-     int id,
-     [FromForm] CrearProductoDto dto,
-     [FromForm] List<string>? imagenesExistentes,
-     [FromForm] List<IFormFile>? nuevasImagenes)
-        {
-            try
-            {
-                var productoModificado = new Producto
+                    var productoCreado = await _productoService.CrearProductoAsync(nuevoProducto, imagenes);
+                    return Ok(productoCreado);
+                }
+                catch (ArgumentException ex)
                 {
-                    Id = id,
-                    Nombre = dto.Nombre,
-                    Descripcion = dto.Descripcion,
-                    Precio = dto.Precio,
-                    Stock = dto.Stock,
-                    IdCategoria = dto.IdCategoria,
-                    Modelo = dto.Modelo,
-                    Material = dto.Material,
-                    Activo = dto.Activo
-                };
-
-                var productoActualizado = await _productoService.ActualizarProductoAsync(
-                    id,
-                    productoModificado,
-                    imagenesExistentes,
-                    nuevasImagenes
-                );
-
-                return Ok(productoActualizado);
+                    return BadRequest(ex.Message);
+                }
             }
-            catch (Exception ex)
-            {
-                return NotFound(new { mensaje = ex.Message });
-            }
-        }
 
-        // [Authorize(Roles = "Admin")]
+            [Authorize(Roles = "Admin")]
+            [HttpPut("{id}")]
+            [Consumes("multipart/form-data")]
+            public async Task<IActionResult> ActualizarProducto(
+             int id,
+             [FromForm] CrearProductoDto dto,
+             [FromForm] List<string>? imagenesExistentes,
+             [FromForm] List<IFormFile>? nuevasImagenes)
+                {
+                    try
+                    {
+                        var productoModificado = new Producto
+                        {
+                            Id = id,
+                            Nombre = dto.Nombre,
+                            Descripcion = dto.Descripcion,
+                            Precio = dto.Precio,
+                            Stock = dto.Stock,
+                            IdCategoria = dto.IdCategoria,
+                            Modelo = dto.Modelo,
+                            Material = dto.Material,
+                            Activo = dto.Activo
+                        };
+
+                        var productoActualizado = await _productoService.ActualizarProductoAsync(
+                            id,
+                            productoModificado,
+                            imagenesExistentes,
+                            nuevasImagenes
+                        );
+
+                        return Ok(productoActualizado);
+                    }
+                    catch (Exception ex)
+                    {
+                        return NotFound(new { mensaje = ex.Message });
+                    }
+                }
+
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> EliminarProducto(int id)
         {
