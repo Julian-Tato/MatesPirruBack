@@ -183,17 +183,24 @@ namespace MatesPirru.Backend.Services
 
         private async Task<string> SubirImagenFirebaseAsync(IFormFile imagen)
         {
-            var nombreArchivo = Guid.NewGuid().ToString() + Path.GetExtension(imagen.FileName);
+            var extensionesPermitidas = new[] { ".jpg", ".jpeg", ".png", ".webp" };
+            var extension = Path.GetExtension(imagen.FileName).ToLowerInvariant();
 
-            using (var stream = imagen.OpenReadStream())
-            {
-                var firebaseStorage = new FirebaseStorage("matespirru-b3300.firebasestorage.app");
+            if (string.IsNullOrEmpty(extension) || !extensionesPermitidas.Contains(extension))
+                throw new ArgumentException("Formato de imagen no válido. Solo se permiten archivos JPG, PNG o WEBP.");
 
-                return await firebaseStorage
-                    .Child("productos")
-                    .Child(nombreArchivo)
-                    .PutAsync(stream);
-            }
+            if (imagen.Length > 5 * 1024 * 1024)
+                throw new ArgumentException("La imagen supera el tamaño máximo permitido de 5 MB.");
+
+            var nombreArchivo = Guid.NewGuid().ToString() + extension;
+
+            using var stream = imagen.OpenReadStream();
+            var firebaseStorage = new FirebaseStorage("matespirru-b3300.firebasestorage.app");
+
+            return await firebaseStorage
+                .Child("productos")
+                .Child(nombreArchivo)
+                .PutAsync(stream);
         }
     }
 }
